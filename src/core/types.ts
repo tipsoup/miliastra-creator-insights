@@ -255,6 +255,20 @@ export interface StitchedSeriesResult {
   diagnosticMessage: string;
 }
 
+export interface PendingBookmarkDetail {
+  id: string;
+  accountKey: string;
+  stageId: string;
+  stageName: string;
+  replyId: string;
+  note: string;
+  updatedAt: number;
+  reviewContent: string;
+  reviewUserName: string;
+  isRecommend: boolean | null;
+  createdTimeStr: string;
+}
+
 export type PlusOneProbeResult =
   | { ok: false; estimatedTotalOrSpan: null; roundedInteger: null; residual: null }
   | { ok: true; estimatedTotalOrSpan: number; roundedInteger: number; residual: number };

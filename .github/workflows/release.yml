@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Verify tag matches extension versions
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const mf = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+            const meta = fs.readFileSync('src/core/projectMeta.ts', 'utf8');
+            const v = '${TAG_VER}';
+            if (pkg.version !== v || mf.version !== v || !meta.includes(\"version: '\" + v + \"'\")) {
+              console.error('Version mismatch:', { tag: v, pkg: pkg.version, manifest: mf.version });
+              process.exit(1);
+            }
+          "
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests, typecheck, and build
+        run: pnpm test && pnpm run typecheck && pnpm run build
+
+      - name: Package extension ZIP
+        run: |
+          ZIP_NAME="miliastra-creator-insights-${GITHUB_REF_NAME}.zip"
+          (cd dist && zip -r "../${ZIP_NAME}" .)
+          sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ZIP_NAME="miliastra-creator-insights-${GITHUB_REF_NAME}.zip"
+          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" "${ZIP_NAME}.sha256" \
+            --title "Miliastra Creator Insights ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            || gh release upload "${GITHUB_REF_NAME}" "${ZIP_NAME}" "${ZIP_NAME}.sha256" --clobber

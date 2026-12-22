@@ -1,3 +1,5 @@
+// @ts-expect-error node:fs is available in Vitest Node runtime
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_LOCALE_CODES, getRegionLabel, getUserMetricLabel, t } from '../src/i18n';
 import { de } from '../src/i18n/de';
@@ -76,6 +78,18 @@ describe('i18n dictionaries', () => {
     }
     for (const loc of ['en', 'ja', 'ko', 'ru', 'fr', 'de', 'es', 'pt'] as const) {
       expect(t(loc, 'pinyinSearchPlaceholder').toLowerCase()).not.toContain('pinyin');
+    }
+  });
+
+  it('includes complete Chrome _locales messages for all extension languages', () => {
+    const codes = ['zh_CN', 'zh_TW', 'en', 'ja', 'ko', 'ru', 'fr', 'de', 'es', 'pt_BR', 'pt_PT'];
+    for (const code of codes) {
+      const fileUrl = new URL(`../public/_locales/${code}/messages.json`, import.meta.url);
+      expect(existsSync(fileUrl), `Missing _locales/${code}/messages.json`).toBe(true);
+      const data = JSON.parse(readFileSync(fileUrl, 'utf8'));
+      expect(data.extName?.message?.trim()).toBeTruthy();
+      expect(data.extShortName?.message?.trim()).toBeTruthy();
+      expect(data.extDescription?.message?.trim()).toBeTruthy();
     }
   });
 });

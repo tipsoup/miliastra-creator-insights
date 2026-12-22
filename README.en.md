@@ -48,12 +48,12 @@
 
 ## Key Features
 
-- **Subscriber estimates** — Track daily changes based on the Creator Center chart. If you know the count on a particular date, use it to calibrate the totals. Multiple counts can fit the same curve, so check the confidence label.
-- **Long-term trends** — From the first sync, the extension saves available daily creator and stage metrics in this browser. Archived data stays available beyond 30 days. Gaps cannot be filled once the data is unavailable in both Creator Center and your archive.
-- **Reviews and bookmarks** — Sync up to 500 pages (10,000 top-level reviews), resume interrupted syncs and filter repetitive reviews. Add notes and mark reviews for follow-up or reference.
-- **Minimal & Full Modes**: Starts in Minimal Mode focused on unique local analytics (subscribers, creator tier rights, archive, settings) and lets you switch to the Full Panel anytime, with drag-and-drop pinned stages in the sidebar.
+- **Subscriber estimates** — Track daily changes based on the Creator Center chart (supporting spans up to 10,000 and cross-window joint disambiguation). If you know the count on a particular date, use it to calibrate the totals. Multiple counts can fit the same curve, so check the confidence label.
+- **Long-term trends** — From the first sync, the extension saves available daily creator and stage metrics in this browser. Archived data stays available beyond 30 days and supports overlaying stage update markers onto stage trend charts. Gaps cannot be filled once the data is unavailable in both Creator Center and your archive.
+- **Reviews and bookmarks** — Sync up to 500 pages (10,000 top-level reviews), resume interrupted syncs, compare positive review rates across stage updates, and filter repetitive reviews. Add notes, mark reviews for follow-up or reference, and review all pending items in one place on the Stages page.
+- **Minimal & Full Modes**: Starts in Minimal Mode focused on unique local analytics (subscribers, creator tier rights, archive, settings) and lets you switch to the Full Panel anytime, with drag-and-drop pinned stages in the sidebar and a lightweight pure-SVG popup sparkline.
 - **Multi-Region & 10-Language Localization**: Works on both CN (`mihoyo.com` / `miyoushe.com`) and Global (`hoyoverse.com` / `hoyolab.com`) creator portals across `zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `ru`, `fr`, `de`, `es`, and `pt`, with custom local font loading (`.ttf`/`.otf`/`.woff`/`.woff2`) and `11px–17px` UI font scaling.
-- **Zero Intrusive Overlays**: Keeps the official Creator Center clean with only a subtle optional quick-link next to Basic Data.
+- **Zero Intrusive Overlays**: Keeps the official Creator Center clean with only a subtle optional quick-link next to Basic Data (localized across all 10 languages).
 
 ---
 

@@ -297,4 +297,12 @@ export const ko: Record<I18nKeys, string> = {
   creditsUsageEcharts: '인터랙티브 선형·막대·확대 차트',
   creditsUsageLucide: '벡터 아이콘 세트',
   creditsUsagePinyin: '로컬 중국어 병음 및 IME 검색',
+  showStageUpdates: '작품 업데이트 표시',
+  stageUpdateSentimentTitle: '업데이트 버전별 추천율 변화',
+  stageUpdatePreRelease: '이전 버전',
+  pendingBookmarksTitle: '처리 대기 리뷰 ({count})',
+  pendingBookmarksMarkDone: '완료 처리',
+  pendingBookmarksOpenStage: '이동',
+  backupReminderNever: '로컬에 데이터가 보관되어 있습니다. 유실을 방지하려면 정기적으로 JSON 백업을 내보내세요.',
+  backupReminderStale: '마지막 로컬 JSON 백업 내보내기 후 {days}일이 지났습니다.',
 };

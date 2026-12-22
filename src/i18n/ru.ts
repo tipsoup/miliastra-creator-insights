@@ -297,4 +297,12 @@ export const ru: Record<I18nKeys, string> = {
   creditsUsageEcharts: 'Интерактивные линейные, столбчатые и масштабируемые графики',
   creditsUsageLucide: 'Набор векторных иконок',
   creditsUsagePinyin: 'Локальный поиск по пиньиню и IME',
+  showStageUpdates: 'Обновления уровня',
+  stageUpdateSentimentTitle: 'Доля положительных отзывов по версиям',
+  stageUpdatePreRelease: 'Ранние версии',
+  pendingBookmarksTitle: 'Отзывы к обработке ({count})',
+  pendingBookmarksMarkDone: 'Готово',
+  pendingBookmarksOpenStage: 'Открыть',
+  backupReminderNever: 'В браузере накоплен локальный архив. Регулярно экспортируйте JSON-резервную копию.',
+  backupReminderStale: 'С момента последнего экспорта JSON-копии прошло {days} дн.',
 };

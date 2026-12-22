@@ -297,4 +297,12 @@ export const en: Record<I18nKeys, string> = {
   creditsUsageEcharts: 'Interactive line, bar & zoom charts',
   creditsUsageLucide: 'Vector icon set',
   creditsUsagePinyin: 'Local Chinese pinyin & IME search',
+  showStageUpdates: 'Show Stage Updates',
+  stageUpdateSentimentTitle: 'Review Positive Rate by Update',
+  stageUpdatePreRelease: 'Earlier',
+  pendingBookmarksTitle: 'Pending Reviews ({count})',
+  pendingBookmarksMarkDone: 'Mark Done',
+  pendingBookmarksOpenStage: 'Open Stage',
+  backupReminderNever: 'You have archived data on this device. Export a local JSON backup regularly to prevent loss.',
+  backupReminderStale: 'It has been {days} days since your last local JSON backup export.',
 };

@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { sanitizeAssetUrl } from '../../core/assetUrl';
 import { formatMetricPoint, formatUnixTimestamp } from '../../core/precision';
+import { computeSentimentByStageUpdate } from '../../core/reviewAnalytics';
 import {
+  formatUnixToDateAndTime,
   getOfficialCommentDetailUrl,
   getOfficialStageDetailUrl,
   getOfficialUpdateLogUrl,
@@ -34,7 +36,10 @@ import { getStageMetricLabel, t, type ResolvedLocale } from '../../i18n';
 import { CustomSelect } from '../../ui/components/CustomSelect';
 import { DeltaValue } from '../../ui/components/DeltaValue';
 import { EChart, getChartPalette } from '../../ui/components/EChart';
-import { InteractiveTrendChart } from '../../ui/components/InteractiveTrendChart';
+import {
+  type ChartEventMarker,
+  InteractiveTrendChart,
+} from '../../ui/components/InteractiveTrendChart';
 import { ReviewSentimentBadge } from '../../ui/components/ReviewSentimentBadge';
 import { StageCover } from '../../ui/components/StageCover';
 
@@ -482,6 +487,7 @@ export const StageDetailPage: React.FC<StageDetailPageProps> = ({
   const [syncingUpdateLog, setSyncingUpdateLog] = useState(false);
   const [updateLogOpen, setUpdateLogOpen] = useState(false);
   const [expandedLogVersions, setExpandedLogVersions] = useState<Set<string>>(() => new Set());
+  const [showUpdateMarkers, setShowUpdateMarkers] = useState(true);
 
   const [hoverDate, setHoverDate] = useState<string | null>(null);
   const [pinnedDate, setPinnedDate] = useState<string | null>(null);
@@ -492,6 +498,34 @@ export const StageDetailPage: React.FC<StageDetailPageProps> = ({
   const [bookmarkFilter, setBookmarkFilter] = useState<'all' | 'starred' | ReviewBookmarkStatus>('all');
   const [bookmarksMap, setBookmarksMap] = useState<Map<string, ReviewBookmarkRecord>>(() => new Map());
   const [reviewQuery, setReviewQuery] = useState('');
+
+  const stageUpdateMarkers = useMemo<ChartEventMarker[]>(() => {
+    const logs = updateLog?.logs ?? [];
+    const out: ChartEventMarker[] = [];
+    for (const item of logs) {
+      const pubSec = item.publishedAt > 1e12 ? Math.floor(item.publishedAt / 1000) : item.publishedAt;
+      const date =
+        item.publishedDate ||
+        (pubSec > 0 ? formatUnixToDateAndTime(pubSec, region).date : '');
+      if (!date) continue;
+      out.push({
+        date,
+        label: item.version || item.title || date,
+        detail: item.title,
+      });
+    }
+    return out;
+  }, [updateLog?.logs, region]);
+
+  const updateSentimentBuckets = useMemo(
+    () =>
+      computeSentimentByStageUpdate(
+        reviewsBundle?.reviews ?? [],
+        updateLog?.logs ?? [],
+        region
+      ),
+    [reviewsBundle?.reviews, updateLog?.logs, region]
+  );
 
   const loadReviews = useCallback(async () => {
     if (!accountKey) return;
@@ -1022,6 +1056,9 @@ export const StageDetailPage: React.FC<StageDetailPageProps> = ({
           onToggleDeltaBars={(v) => void toggleSetting({ showDailyDeltaBars: v })}
           showVersionBands={showVersionBands}
           onToggleVersionBands={(v) => void toggleSetting({ showVersionBands: v })}
+          eventMarkers={stageUpdateMarkers}
+          showEventMarkers={showUpdateMarkers}
+          onToggleEventMarkers={setShowUpdateMarkers}
           pinnedDate={pinnedDate}
           onPinnedDateChange={setPinnedDate}
           onHoverDate={setHoverDate}
@@ -1089,7 +1126,69 @@ export const StageDetailPage: React.FC<StageDetailPageProps> = ({
               </div>
             </div>
 
-            {!reviewsBundle || reviewsBundle.reviews.length === 0 ? (
+            {updateSentimentBuckets.length > 0 && (
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '9px 11px',
+              borderRadius: 6,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-subtle)',
+            }}
+          >
+            <div
+              style={{
+                fontSize: '0.8462rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                marginBottom: 6,
+              }}
+            >
+              {t(locale, 'stageUpdateSentimentTitle')}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {updateSentimentBuckets.map((b) => (
+                <div
+                  key={b.key}
+                  style={{
+                    padding: '5px 9px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-surface)',
+                    fontSize: '0.8462rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {b.version || t(locale, 'stageUpdatePreRelease')}
+                  </span>
+                  {b.startDate && (
+                    <span className="tnum" style={{ color: 'var(--text-muted)', fontSize: '0.7692rem' }}>
+                      {b.startDate}
+                    </span>
+                  )}
+                  <span className="tnum" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                    {b.goodRate.toFixed(1)}%
+                  </span>
+                  <span className="tnum" style={{ color: 'var(--text-muted)', fontSize: '0.7692rem' }}>
+                    ({b.good}/{b.total})
+                  </span>
+                  {b.deltaFromPrev !== null && Math.abs(b.deltaFromPrev) >= 0.05 && (
+                    <DeltaValue
+                      delta={b.deltaFromPrev}
+                      display={`${b.deltaFromPrev >= 0 ? '+' : ''}${b.deltaFromPrev.toFixed(1)}%`}
+                      fontSize={10.5}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!reviewsBundle || reviewsBundle.reviews.length === 0 ? (
               <div style={{ fontSize: '0.9231rem', color: 'var(--text-muted)' }}>
                 {t(locale, 'syncReviews')}
               </div>
@@ -1394,6 +1493,68 @@ export const StageDetailPage: React.FC<StageDetailPageProps> = ({
             </div>
           </div>
         </div>
+
+        {updateSentimentBuckets.length > 0 && (
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '9px 11px',
+              borderRadius: 6,
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-subtle)',
+            }}
+          >
+            <div
+              style={{
+                fontSize: '0.8462rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                marginBottom: 6,
+              }}
+            >
+              {t(locale, 'stageUpdateSentimentTitle')}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {updateSentimentBuckets.map((b) => (
+                <div
+                  key={b.key}
+                  style={{
+                    padding: '5px 9px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-surface)',
+                    fontSize: '0.8462rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {b.version || t(locale, 'stageUpdatePreRelease')}
+                  </span>
+                  {b.startDate && (
+                    <span className="tnum" style={{ color: 'var(--text-muted)', fontSize: '0.7692rem' }}>
+                      {b.startDate}
+                    </span>
+                  )}
+                  <span className="tnum" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                    {b.goodRate.toFixed(1)}%
+                  </span>
+                  <span className="tnum" style={{ color: 'var(--text-muted)', fontSize: '0.7692rem' }}>
+                    ({b.good}/{b.total})
+                  </span>
+                  {b.deltaFromPrev !== null && Math.abs(b.deltaFromPrev) >= 0.05 && (
+                    <DeltaValue
+                      delta={b.deltaFromPrev}
+                      display={`${b.deltaFromPrev >= 0 ? '+' : ''}${b.deltaFromPrev.toFixed(1)}%`}
+                      fontSize={10.5}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {!reviewsBundle || reviewsBundle.reviews.length === 0 ? (
           <div style={{ color: 'var(--text-muted)', fontSize: '0.9615rem', padding: '12px 0' }}>

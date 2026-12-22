@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "千星奇域数据助手",
-  "short_name": "奇域数据",
-  "version": "2.3.0",
-  "description": "在本地保存千星奇域创作数据，查看长期趋势、估算订阅人数、整理玩家评价。",
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "default_locale": "zh_CN",
+  "version": "2.4.0",
+  "description": "__MSG_extDescription__",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -11,7 +12,7 @@
     "128": "icons/128.png"
   },
   "action": {
-    "default_title": "千星奇域数据助手",
+    "default_title": "__MSG_extName__",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
@@ -27,7 +28,6 @@
   "permissions": [
     "storage",
     "unlimitedStorage",
-    "tabs",
     "scripting"
   ],
   "host_permissions": [

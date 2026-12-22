@@ -297,4 +297,12 @@ export const de: Record<I18nKeys, string> = {
   creditsUsageEcharts: 'Interaktive Linien-, Balken- & Zoom-Diagramme',
   creditsUsageLucide: 'Vektor-Icon-Set',
   creditsUsagePinyin: 'Lokale Pinyin- & IME-Suche',
+  showStageUpdates: 'Bühnen-Updates anzeigen',
+  stageUpdateSentimentTitle: 'Positivrate nach Update',
+  stageUpdatePreRelease: 'Früher',
+  pendingBookmarksTitle: 'Offene Bewertungen ({count})',
+  pendingBookmarksMarkDone: 'Erledigt',
+  pendingBookmarksOpenStage: 'Öffnen',
+  backupReminderNever: 'Es liegen lokale Archivdaten vor. Exportieren Sie regelmäßig ein JSON-Backup.',
+  backupReminderStale: 'Der letzte lokale JSON-Backup-Export liegt {days} Tage zurück.',
 };

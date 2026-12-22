@@ -18,6 +18,12 @@ export interface CustomStackedSeriesItem {
   color?: string;
 }
 
+export interface ChartEventMarker {
+  date: string;
+  label: string;
+  detail?: string;
+}
+
 interface InteractiveTrendChartProps {
   title: string;
   seriesName: string;
@@ -36,6 +42,9 @@ interface InteractiveTrendChartProps {
   onToggleDeltaBars?: (next: boolean) => void;
   showVersionBands: boolean;
   onToggleVersionBands?: (next: boolean) => void;
+  eventMarkers?: ChartEventMarker[];
+  showEventMarkers?: boolean;
+  onToggleEventMarkers?: (next: boolean) => void;
   extraHeaderControls?: React.ReactNode;
   customStackedSeries?: CustomStackedSeriesItem[] | null;
   pinnedDate?: string | null;
@@ -68,6 +77,9 @@ export const InteractiveTrendChart: React.FC<InteractiveTrendChartProps> = ({
   onToggleDeltaBars,
   showVersionBands,
   onToggleVersionBands,
+  eventMarkers,
+  showEventMarkers = false,
+  onToggleEventMarkers,
   extraHeaderControls,
   customStackedSeries,
   pinnedDate: controlledPinnedDate,
@@ -189,6 +201,46 @@ export const InteractiveTrendChart: React.FC<InteractiveTrendChartProps> = ({
             type: 'dashed',
           },
           label: { show: false },
+        });
+      }
+    }
+
+    const mappedEventMarkers = new Map<string, ChartEventMarker[]>();
+    if (showEventMarkers && eventMarkers && eventMarkers.length > 0 && dates.length > 0) {
+      const minD = dates[0];
+      const maxD = dates[dates.length - 1];
+      const markerColor = isDark ? '#fbbf24' : '#d97706';
+      for (const ev of eventMarkers) {
+        if (!ev.date || ev.date < minD || ev.date > maxD) continue;
+        const targetDate = dates.find((d) => d >= ev.date);
+        if (!targetDate) continue;
+        const existing = mappedEventMarkers.get(targetDate) ?? [];
+        existing.push(ev);
+        mappedEventMarkers.set(targetDate, existing);
+      }
+      for (const [targetDate, list] of mappedEventMarkers.entries()) {
+        const label = list.map((item) => item.label).join(' / ');
+        markLineData.push({
+          xAxis: targetDate,
+          lineStyle: {
+            color: markerColor,
+            width: 1.5,
+            type: 'dashed',
+          },
+          label: {
+            show: true,
+            position: 'insideEndTop',
+            offset: [0, 18],
+            formatter: label,
+            backgroundColor: isDark ? 'rgba(251,191,36,0.18)' : 'rgba(245,158,11,0.14)',
+            borderColor: isDark ? 'rgba(251,191,36,0.45)' : 'rgba(217,119,6,0.35)',
+            borderWidth: 1,
+            borderRadius: 4,
+            padding: [2, 6],
+            color: markerColor,
+            fontSize: 10.5,
+            fontWeight: 600,
+          },
         });
       }
     }
@@ -417,6 +469,38 @@ export const InteractiveTrendChart: React.FC<InteractiveTrendChartProps> = ({
         backgroundColor: palette.tooltipBg,
         borderColor: palette.tooltipBorder,
         textStyle: { color: palette.tooltipText, fontSize: 12 },
+        formatter:
+          mappedEventMarkers.size > 0
+            ? (params: unknown) => {
+                const arr = (Array.isArray(params) ? params : [params]) as Array<{
+                  axisValue?: string;
+                  seriesName?: string;
+                  value?: number | { value?: number };
+                  marker?: string;
+                }>;
+                const d = String(arr[0]?.axisValue ?? '');
+                const esc = (s: string) =>
+                  s
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                const lines = [`<b>${esc(d)}</b>`];
+                for (const p of arr) {
+                  const raw = typeof p.value === 'object' && p.value !== null ? p.value.value : p.value;
+                  if (raw === null || raw === undefined) continue;
+                  lines.push(`${p.marker ?? ''}${esc(String(p.seriesName ?? ''))}: <b>${raw}</b>`);
+                }
+                const evs = mappedEventMarkers.get(d);
+                if (evs && evs.length > 0) {
+                  for (const ev of evs) {
+                    lines.push(
+                      `<span style="color:#d97706;font-weight:600;">◆ ${esc(ev.label)}</span>`
+                    );
+                  }
+                }
+                return lines.join('<br/>');
+              }
+            : undefined,
       },
       legend: {
         data: showDeltaBars && deltas ? [seriesName, t(locale, 'dailyChange')] : [seriesName],
@@ -477,6 +561,8 @@ export const InteractiveTrendChart: React.FC<InteractiveTrendChartProps> = ({
     showDeltaBars,
     showVersionBands,
     versionBands,
+    eventMarkers,
+    showEventMarkers,
     activeRange,
     previewRange,
     pinnedDate,
@@ -585,6 +671,17 @@ export const InteractiveTrendChart: React.FC<InteractiveTrendChartProps> = ({
                   style={{ accentColor: 'var(--accent)' }}
                 />
                 {t(locale, 'showVersionBands')}
+              </label>
+            )}
+            {onToggleEventMarkers && eventMarkers && eventMarkers.length > 0 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                <input
+                  type="checkbox"
+                  checked={showEventMarkers}
+                  onChange={(e) => onToggleEventMarkers(e.target.checked)}
+                  style={{ accentColor: 'var(--accent)' }}
+                />
+                {t(locale, 'showStageUpdates')}
               </label>
             )}
             {extraHeaderControls}

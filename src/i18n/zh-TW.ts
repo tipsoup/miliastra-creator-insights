@@ -297,4 +297,12 @@ export const zhTW: Record<I18nKeys, string> = {
   creditsUsageEcharts: '互動式折線圖、柱狀圖與縮放圖表',
   creditsUsageLucide: '輕量向量圖示庫',
   creditsUsagePinyin: '本地中文拼音與輸入法首字母檢索',
+  showStageUpdates: '顯示作品更新標記',
+  stageUpdateSentimentTitle: '各更新版本評價好評率變化',
+  stageUpdatePreRelease: '早期版本',
+  pendingBookmarksTitle: '全域待處理評價 ({count})',
+  pendingBookmarksMarkDone: '標記已完成',
+  pendingBookmarksOpenStage: '前往處理',
+  backupReminderNever: '已在本機歸檔較多數據，建議定期匯出 JSON 備份以防瀏覽器清理或重裝遺失。',
+  backupReminderStale: '距上次在本機匯出 JSON 備份已超過 {days} 天，建議及時備份。',
 };

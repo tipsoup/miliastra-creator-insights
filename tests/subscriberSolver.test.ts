@@ -209,4 +209,60 @@ describe('subscriberSolver', () => {
     expect(rows.length).toBe(5);
     expect(rows[rows.length - 1].reconstructedAbsolute).toBe(19);
   });
+
+  it('reconstructs large spans above 2000 (Δ = 3650)', () => {
+    const dates = makeDates(1, 20);
+    const trueRel = [
+      0, 142, 313, 509, 741, 962, 1187, 1403, 1652, 1891,
+      2109, 2341, 2594, 2783, 2981, 3147, 3317, 3449, 3562, 3650,
+    ];
+    const rawValues = trueRel.map((v) => Math.floor((v * 10000) / 3650));
+
+    const res = solveSubscriberWindow({ dates, rawValues, source: 'api' });
+    expect(['high', 'ambiguous']).toContain(res.trustLevel);
+    expect(res.spanDelta).toBe(3650);
+    expect(res.relativeValues).toEqual(trueRel);
+  });
+
+  it('disambiguates an ambiguous window when stitched with an adjacent high-confidence window', () => {
+    const w1Dates = makeDates(1, 6);
+    const w1True = [0, 2, 5, 6, 9, 10];
+    const w1Raw = w1True.map((v) => Math.floor((v * 800) / 10));
+    const w1Solved = solveSubscriberWindow({ dates: w1Dates, rawValues: w1Raw, source: 'api' });
+    // Window 2 overlaps days 2..6 with an extra day 7 at 2x scale + 1, making Δ = 21 unique
+    const w2Dates = makeDates(2, 6);
+    const w2True = [4, 10, 12, 18, 20, 25];
+    const w2Raw = w2True.map((v) => Math.floor(((v - 4) * 800) / 21));
+    const w2Solved = solveSubscriberWindow({ dates: w2Dates, rawValues: w2Raw, source: 'api' });
+
+    const win1: SubscriberWindowRecord = {
+      id: 'cn_gf01:100000001:2026-06-06',
+      accountKey: 'cn_gf01:100000001',
+      endDate: '2026-06-06',
+      dates: w1Dates,
+      validMask: w1Dates.map(() => true),
+      rawValues: w1Raw,
+      source: 'api',
+      solverResult: { ...w1Solved, trustLevel: 'ambiguous' },
+      updatedAt: 1,
+    };
+    const win2: SubscriberWindowRecord = {
+      id: 'cn_gf01:100000001:2026-06-07',
+      accountKey: 'cn_gf01:100000001',
+      endDate: '2026-06-07',
+      dates: w2Dates,
+      validMask: w2Dates.map(() => true),
+      rawValues: w2Raw,
+      source: 'api',
+      solverResult: { ...w2Solved, trustLevel: 'high' },
+      updatedAt: 2,
+    };
+
+    const stitched = stitchSubscriberHistory([win1, win2], []);
+    expect(stitched).not.toBeNull();
+    expect(stitched?.hasStitchConflict).toBe(false);
+    expect(stitched?.overallTrust).toBe('high');
+    expect(stitched?.reasonCodes).toContain('cross_window_disambiguated');
+    expect(stitched?.points.map((p) => p.relativeValue)).toEqual([0, 4, 10, 12, 18, 20, 25]);
+  });
 });

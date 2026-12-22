@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "千星奇域数据助手"
+  },
+  "extShortName": {
+    "message": "奇域数据"
+  },
+  "extDescription": {
+    "message": "在本地保存千星奇域创作数据，查看长期趋势、估算订阅人数、整理玩家评价。"
+  }
+}

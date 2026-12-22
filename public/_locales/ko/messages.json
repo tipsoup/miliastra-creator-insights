@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "별바다 세계 크리에이터 분석"
+  },
+  "extShortName": {
+    "message": "별바다 데이터"
+  },
+  "extDescription": {
+    "message": "별바다 세계 크리에이터 데이터를 로컬에 보관하고 장기 추이, 구독자 수 추정, 리뷰 정리를 지원합니다."
+  }
+}

@@ -7,7 +7,61 @@ import {
   type WindowSyncCommand,
 } from './protocol';
 import type { ExtensionSettings } from '../core/types';
-import { resolveLocale, t } from '../i18n';
+
+type InlineLocale =
+  | 'zh-CN'
+  | 'zh-TW'
+  | 'en'
+  | 'ja'
+  | 'ko'
+  | 'ru'
+  | 'fr'
+  | 'de'
+  | 'es'
+  | 'pt';
+
+const INLINE_LINK_LABELS: Record<InlineLocale, string> = {
+  'zh-CN': '数据面板',
+  'zh-TW': '數據面板',
+  en: 'Data Panel',
+  ja: 'データパネル',
+  ko: '데이터 패널',
+  ru: 'Панель данных',
+  fr: 'Panneau de données',
+  de: 'Datenpanel',
+  es: 'Panel de datos',
+  pt: 'Painel de dados',
+};
+
+const BASIC_DATA_HEADINGS = new Set([
+  '基础数据',
+  '基礎數據',
+  'Basic Data',
+  '基本データ',
+  '기본 데이터',
+  'Основные данные',
+  'Données de base',
+  'Basisdaten',
+  'Datos básicos',
+  'Dados básicos',
+]);
+
+function resolveInlineLocale(setting?: string): InlineLocale {
+  if (setting && setting !== 'auto' && setting in INLINE_LINK_LABELS) {
+    return setting as InlineLocale;
+  }
+  const nav = (typeof navigator !== 'undefined' ? navigator.language : 'zh-CN').toLowerCase();
+  if (nav.startsWith('zh-tw') || nav.startsWith('zh-hk') || nav.startsWith('zh-mo')) return 'zh-TW';
+  if (nav.startsWith('zh')) return 'zh-CN';
+  if (nav.startsWith('ja')) return 'ja';
+  if (nav.startsWith('ko')) return 'ko';
+  if (nav.startsWith('ru')) return 'ru';
+  if (nav.startsWith('fr')) return 'fr';
+  if (nav.startsWith('de')) return 'de';
+  if (nav.startsWith('es')) return 'es';
+  if (nav.startsWith('pt')) return 'pt';
+  return 'en';
+}
 
 let pendingSyncResolve: ((res: { ok: boolean; error?: string; noChange?: boolean }) => void) | null = null;
 const LINK_ID = 'mci-inline-dashboard-link';
@@ -23,11 +77,7 @@ function findBasicDataHeaderRow(): HTMLElement | null {
   for (const el of candidates) {
     if (el.children.length > 0) continue;
     const text = (el.textContent || '').trim();
-    if (
-      text === '基础数据' ||
-      text === 'Basic Data' ||
-      text === 'Основные данные'
-    ) {
+    if (BASIC_DATA_HEADINGS.has(text)) {
       // Walk up to the header row container inside the white card
       let row = el.parentElement;
       if (row && row.parentElement) {
@@ -123,8 +173,8 @@ async function syncLinkSettings(): Promise<void> {
   });
   if (resp.ok && resp.data) {
     linkEnabled = resp.data.inPageLinkEnabled ?? true;
-    const loc = resolveLocale(resp.data.locale ?? 'auto');
-    linkLabel = t(loc, 'inPageLinkLabel');
+    const loc = resolveInlineLocale(resp.data.locale ?? 'auto');
+    linkLabel = INLINE_LINK_LABELS[loc];
   }
   ensureInlineDashboardLink();
 }

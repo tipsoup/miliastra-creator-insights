@@ -295,6 +295,14 @@ export const zhCN = {
   creditsUsageEcharts: '交互式折线图、柱状图与缩放图表',
   creditsUsageLucide: '轻量矢量图标库',
   creditsUsagePinyin: '本地中文拼音与输入法首字母检索',
+  showStageUpdates: '显示作品更新标记',
+  stageUpdateSentimentTitle: '各更新版本评价好评率变化',
+  stageUpdatePreRelease: '早期版本',
+  pendingBookmarksTitle: '全局待处理评价 ({count})',
+  pendingBookmarksMarkDone: '标记已完成',
+  pendingBookmarksOpenStage: '前往处理',
+  backupReminderNever: '已在本机归档较多数据，建议定期导出 JSON 备份以防浏览器清理或重装丢失。',
+  backupReminderStale: '距上次在本机导出 JSON 备份已超过 {days} 天，建议及时备份。',
 } as const;
 
 export type I18nKeys = keyof typeof zhCN;

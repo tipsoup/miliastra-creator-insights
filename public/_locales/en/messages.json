@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Miliastra Wonderland Insights"
+  },
+  "extShortName": {
+    "message": "MW Insights"
+  },
+  "extDescription": {
+    "message": "Archive Miliastra Wonderland creator metrics locally, estimate subscribers, and organize player reviews."
+  }
+}

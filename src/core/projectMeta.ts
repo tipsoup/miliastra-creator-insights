@@ -4,7 +4,7 @@
 const repo = 'tipsoup/miliastra-creator-insights';
 
 export const PROJECT_META = {
-  version: '2.3.0',
+  version: '2.4.0',
   license: 'MIT',
   authorName: '@tipsoup',
   authorGithubUrl: 'https://github.com/tipsoup',

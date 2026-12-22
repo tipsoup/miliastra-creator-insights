@@ -297,4 +297,12 @@ export const ja: Record<I18nKeys, string> = {
   creditsUsageEcharts: 'インタラクティブな折れ線・棒・ズームチャート',
   creditsUsageLucide: 'ベクターアイコンセット',
   creditsUsagePinyin: 'ローカル中国語ピンイン・IME 検索',
+  showStageUpdates: '作品更新マーカーを表示',
+  stageUpdateSentimentTitle: '更新バージョン別の好評率推移',
+  stageUpdatePreRelease: '初期バージョン',
+  pendingBookmarksTitle: '未処理のレビュー ({count})',
+  pendingBookmarksMarkDone: '対応済みにする',
+  pendingBookmarksOpenStage: '詳細へ',
+  backupReminderNever: 'ローカルにデータが蓄積されています。データ消失を防ぐため定期的に JSON バックアップを書き出してください。',
+  backupReminderStale: '前回のローカル JSON バックアップから {days} 日が経過しています。',
 };

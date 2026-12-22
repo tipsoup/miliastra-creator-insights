@@ -1,4 +1,31 @@
-import { pinyin } from 'pinyin-pro';
+type PinyinFn = (
+  text: string,
+  options?: { toneType?: 'none' | 'symbol' | 'num'; type?: 'array' | 'string'; pattern?: 'pinyin' | 'first' }
+) => string[];
+
+let pinyinFn: PinyinFn | null = null;
+let pinyinLoadPromise: Promise<boolean> | null = null;
+
+export function isPinyinLoaded(): boolean {
+  return pinyinFn !== null;
+}
+
+export async function preloadPinyin(): Promise<boolean> {
+  if (pinyinFn) return true;
+  if (!pinyinLoadPromise) {
+    pinyinLoadPromise = import('pinyin-pro')
+      .then((mod) => {
+        if (typeof mod?.pinyin === 'function') {
+          pinyinFn = mod.pinyin as unknown as PinyinFn;
+          PINYIN_CACHE.clear();
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+  }
+  return pinyinLoadPromise;
+}
 
 interface PinyinEntry {
   lowerName: string;
@@ -14,8 +41,8 @@ function getPinyinEntry(name: string): PinyinEntry {
   const cached = PINYIN_CACHE.get(name);
   if (cached) return cached;
 
-  const fullArr = pinyin(name, { toneType: 'none', type: 'array' });
-  const initArr = pinyin(name, { pattern: 'first', toneType: 'none', type: 'array' });
+  const fullArr = pinyinFn ? pinyinFn(name, { toneType: 'none', type: 'array' }) : [];
+  const initArr = pinyinFn ? pinyinFn(name, { pattern: 'first', toneType: 'none', type: 'array' }) : [];
   const chars = Array.from(name);
 
   const charSyllables: Array<{ char: string; py: string }> = chars.map((ch, idx) => ({
@@ -37,7 +64,9 @@ function getPinyinEntry(name: string): PinyinEntry {
   if (PINYIN_CACHE.size >= MAX_CACHE_SIZE) {
     PINYIN_CACHE.clear();
   }
-  PINYIN_CACHE.set(name, entry);
+  if (pinyinFn) {
+    PINYIN_CACHE.set(name, entry);
+  }
   return entry;
 }
 

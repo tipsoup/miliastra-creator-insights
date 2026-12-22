@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Download, Pin, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import { recordBackupExportNow } from '../core/backupReminder';
 import { formatMetricPoint } from '../core/precision';
 import type { DashboardSnapshot, ThemeMode } from '../core/types';
 import { sendRuntimeMessage } from '../extension/protocol';
@@ -7,8 +8,8 @@ import { getUserMetricLabel, resolveLocale, t } from '../i18n';
 import { AccountDropdown } from '../ui/components/AccountDropdown';
 import { BrandMark } from '../ui/components/BrandMark';
 import { DeltaValue } from '../ui/components/DeltaValue';
-import { createAreaGradient, EChart, getChartPalette } from '../ui/components/EChart';
 import { HealthBanner } from '../ui/components/HealthBanner';
+import { MiniSparkline } from '../ui/components/MiniSparkline';
 import { StageCover } from '../ui/components/StageCover';
 import { SubscriberHelpTrigger } from '../ui/components/SubscriberHelpTrigger';
 import { ThemeToggle } from '../ui/components/ThemeToggle';
@@ -160,6 +161,7 @@ export const PopupApp: React.FC = () => {
     a.download = `miliastra-insights-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    void recordBackupExportNow();
   };
 
   const openDashboard = (route?: string) => {
@@ -193,65 +195,15 @@ export const PopupApp: React.FC = () => {
   const latestDay = snapshot?.dailyUser[snapshot.dailyUser.length - 1] ?? null;
   const stitched = snapshot?.stitchedSubscribers ?? null;
 
-  const sparklineOption = useMemo(() => {
-    const palette = getChartPalette(resolvedTheme);
+  const sparklinePoints = useMemo(() => {
     const pts = (stitched?.points ?? []).filter((p) => p.isValid).slice(-14);
-    const dates = pts.map((p) => p.date.slice(5));
-    const vals = pts.map((p) =>
-      stitched?.hasAnchor ? p.absoluteCount : p.relativeValue
-    );
-
-    return {
-      grid: { left: 6, right: 6, top: 8, bottom: 18, containLabel: false },
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: palette.tooltipBg,
-        borderColor: palette.tooltipBorder,
-        textStyle: { color: palette.tooltipText, fontSize: 11 },
-        formatter: (params: unknown) => {
-          const arr = Array.isArray(params) ? params : [params];
-          const p = arr[0] as { dataIndex?: number };
-          const item = p?.dataIndex !== undefined ? pts[p.dataIndex] : null;
-          if (!item) return '';
-          const valLabel =
-            item.absoluteCount !== null
-              ? `${t(locale, 'subscriberTitle')}: <b>${item.absoluteCount}</b>`
-              : `${t(locale, 'subscriberSpanPrefix')}: <b>+${item.relativeValue ?? 0}</b>`;
-          const deltaLabel =
-            item.dailyDelta !== null
-              ? `${t(locale, 'dailyChange')}: ${item.dailyDelta >= 0 ? '+' : ''}${item.dailyDelta}`
-              : '';
-          return `${item.date}<br/>${valLabel}${deltaLabel ? `<br/>${deltaLabel}` : ''}`;
-        },
-      },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: { color: palette.text, fontSize: 10, interval: 'auto' },
-      },
-      yAxis: {
-        type: 'value',
-        show: false,
-        scale: true,
-      },
-      series: [
-        {
-          id: 'popup-spark',
-          type: 'line',
-          data: vals,
-          smooth: 0.2,
-          showSymbol: dates.length <= 2,
-          symbol: 'circle',
-          symbolSize: 5,
-          lineStyle: { width: 2, color: palette.accent },
-          itemStyle: { color: palette.accent },
-          areaStyle: { color: createAreaGradient(palette.accentRgb, 0.26) },
-        },
-      ],
-    };
-  }, [stitched, resolvedTheme, locale]);
+    return pts.map((p) => ({
+      date: p.date,
+      label: p.date.slice(5),
+      value: stitched?.hasAnchor ? p.absoluteCount : p.relativeValue,
+      delta: p.dailyDelta,
+    }));
+  }, [stitched]);
 
   return (
     <div style={{ padding: '12px 14px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -436,7 +388,14 @@ export const PopupApp: React.FC = () => {
               )}
             </div>
 
-            <EChart option={sparklineOption} height={82} theme={resolvedTheme} />
+            <MiniSparkline
+              points={sparklinePoints}
+              theme={resolvedTheme}
+              height={82}
+              valuePrefix={stitched?.hasAnchor ? t(locale, 'subscriberTitle') : t(locale, 'subscriberSpanPrefix')}
+              deltaPrefix={t(locale, 'dailyChange')}
+              hasAbsolute={Boolean(stitched?.hasAnchor)}
+            />
           </section>
 
           {isMinimal ? (

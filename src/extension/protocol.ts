@@ -106,6 +106,7 @@ export type RuntimeMessage =
       parentReplyId: string;
     }
   | { type: 'GET_STAGE_BOOKMARKS'; accountKey: string; stageId: string }
+  | { type: 'GET_ACCOUNT_PENDING_BOOKMARKS'; accountKey: string }
   | { type: 'SET_REVIEW_BOOKMARK'; bookmark: ReviewBookmarkRecord }
   | { type: 'DELETE_REVIEW_BOOKMARK'; bookmarkId: string }
   | { type: 'GET_STAGE_UPDATE_LOG'; accountKey: string; stageId: string }

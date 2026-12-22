@@ -14,7 +14,7 @@ import type {
 } from './types';
 
 const QUANTIZATION_SCALES = [800, 1000, 10000] as const;
-const MAX_SEARCH_DELTA = 2000;
+const MAX_SEARCH_DELTA = 10000;
 
 export interface SvgPoint {
   x: number;
@@ -121,7 +121,36 @@ function solveQuantizedExact(
 ): SolverCandidate[] {
   const candidates: SolverCandidate[] = [];
 
+  // Pre-select up to 4 distinct non-boundary probe indices for fast O(1) rejection of invalid d
+  const probeIndices: number[] = [];
+  const seenQ = new Set<number>();
+  for (let i = 0; i < qValues.length && probeIndices.length < 4; i += 1) {
+    const q = qValues[i];
+    if (q > 0 && q < scale && !seenQ.has(q)) {
+      seenQ.add(q);
+      probeIndices.push(i);
+    }
+  }
+
   for (let d = 1; d <= MAX_SEARCH_DELTA; d += 1) {
+    let probeOk = true;
+    for (let p = 0; p < probeIndices.length; p += 1) {
+      const q = qValues[probeIndices[p]];
+      const lo =
+        rounding === 'floor'
+          ? Math.ceil((q * d) / scale)
+          : Math.ceil(((2 * q - 1) * d) / (2 * scale));
+      const hi =
+        rounding === 'floor'
+          ? Math.ceil(((q + 1) * d) / scale) - 1
+          : Math.ceil(((2 * q + 1) * d) / (2 * scale)) - 1;
+      if (lo > hi) {
+        probeOk = false;
+        break;
+      }
+    }
+    if (!probeOk) continue;
+
     const reconstructed: number[] = [];
     let ok = true;
 
@@ -575,41 +604,135 @@ export function stitchSubscriberHistory(
 
     let scaleFactor = 1;
     let offset = 0;
+    let effectiveRelValues = res.relativeValues;
+    let effectiveDeltas = res.dailyDeltas;
+    let effectiveTrust: TrustLevel = res.trustLevel;
 
     if (overlappingDates.length >= 2) {
-      // Compare consecutive overlapping deltas to detect k-fold scaling or conflict
+      // Compare consecutive overlapping deltas to detect k-fold scaling, cross-window disambiguation, or conflict
       const firstDate = overlappingDates[0];
-      const existingFirst = dayMap.get(firstDate)!.relativeValue as number;
+      let existingFirst = dayMap.get(firstDate)!.relativeValue as number;
       const newFirstIdx = res.dates.indexOf(firstDate);
       const newFirst = res.relativeValues[newFirstIdx] as number;
+      const existingAllTrust = overlappingDates.every((d) => {
+        const t = dayMap.get(d)?.trustLevel;
+        return t === 'high' || t === 'exact';
+      });
+      const existingAllAmbiguous = overlappingDates.every(
+        (d) => dayMap.get(d)?.trustLevel === 'ambiguous'
+      );
 
-      // Try matching deltas with candidate multiples if needed
-      const candidateFactors = [1, 2, 3, 4, 0.5];
-      let matchedFactor: number | null = null;
-      for (const factor of candidateFactors) {
-        let allOk = true;
-        for (const d of overlappingDates) {
-          const exVal = dayMap.get(d)!.relativeValue as number;
-          const nIdx = res.dates.indexOf(d);
-          const nVal = res.relativeValues[nIdx] as number;
-          const predicted = existingFirst + (nVal - newFirst) * factor;
-          if (Math.abs(predicted - exVal) > 0.5) {
-            allOk = false;
-            break;
+      // Cross-window disambiguation Case A: existing dayMap is ambiguous, incoming window is high/exact
+      let disambiguatedExisting = false;
+      if (
+        existingAllAmbiguous &&
+        (res.trustLevel === 'high' || res.trustLevel === 'exact')
+      ) {
+        const matchingMultipliers: number[] = [];
+        for (let m = 2; m <= 10; m += 1) {
+          let allMatch = true;
+          for (const d of overlappingDates) {
+            const exVal = dayMap.get(d)!.relativeValue as number;
+            const nIdx = res.dates.indexOf(d);
+            const nVal = res.relativeValues[nIdx] as number;
+            const expectedDelta = (exVal - existingFirst) * m;
+            if (Math.abs(nVal - newFirst - expectedDelta) > 0.5) {
+              allMatch = false;
+              break;
+            }
           }
+          if (allMatch) matchingMultipliers.push(m);
         }
-        if (allOk) {
-          matchedFactor = factor;
-          break;
+        if (matchingMultipliers.length === 1) {
+          const m = matchingMultipliers[0];
+          for (const pt of dayMap.values()) {
+            if (pt.relativeValue !== null) pt.relativeValue = Math.round(pt.relativeValue * m);
+            if (pt.dailyDelta !== null) pt.dailyDelta = Math.round(pt.dailyDelta * m);
+            if (pt.trustLevel === 'ambiguous') pt.trustLevel = 'high';
+          }
+          existingFirst = dayMap.get(firstDate)!.relativeValue as number;
+          scaleFactor = 1;
+          offset = existingFirst - newFirst;
+          disambiguatedExisting = true;
+          reasonCodes.add('cross_window_disambiguated');
         }
       }
 
-      if (matchedFactor === null) {
-        hasStitchConflict = true;
-        reasonCodes.add('stitch_conflict');
-      } else {
-        scaleFactor = matchedFactor;
-        offset = existingFirst - newFirst * scaleFactor;
+      // Cross-window disambiguation Case B: existing dayMap is high/exact, incoming window is ambiguous with candidates
+      let disambiguatedIncoming = false;
+      if (
+        !disambiguatedExisting &&
+        existingAllTrust &&
+        res.trustLevel === 'ambiguous' &&
+        res.candidates.length > 1
+      ) {
+        const matchingCandidates = res.candidates.filter((cand) => {
+          const validVals = res.dates.map((_, i) => {
+            if (!res.validMask[i]) return null;
+            const vIdx = res.validMask.slice(0, i + 1).filter(Boolean).length - 1;
+            return cand.values[vIdx] ?? null;
+          });
+          const candFirst = validVals[newFirstIdx];
+          if (candFirst === null) return false;
+          for (const d of overlappingDates) {
+            const exVal = dayMap.get(d)!.relativeValue as number;
+            const nIdx = res.dates.indexOf(d);
+            const cVal = validVals[nIdx];
+            if (cVal === null) return false;
+            if (Math.abs(cVal - candFirst - (exVal - existingFirst)) > 0.5) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        if (matchingCandidates.length === 1) {
+          const chosen = matchingCandidates[0];
+          const rebuilt = res.dates.map((_, i) => {
+            if (!res.validMask[i]) return null;
+            const vIdx = res.validMask.slice(0, i + 1).filter(Boolean).length - 1;
+            return chosen.values[vIdx] ?? null;
+          });
+          effectiveRelValues = rebuilt;
+          effectiveDeltas = computeDeltas(rebuilt, res.validMask);
+          effectiveTrust = 'high';
+          const chosenFirst = effectiveRelValues[newFirstIdx] as number;
+          scaleFactor = 1;
+          offset = existingFirst - chosenFirst;
+          disambiguatedIncoming = true;
+          reasonCodes.add('cross_window_disambiguated');
+        }
+      }
+
+      if (!disambiguatedExisting && !disambiguatedIncoming) {
+        // Try matching deltas with candidate multiples if needed
+        const candidateFactors = [1, 2, 3, 4, 0.5];
+        let matchedFactor: number | null = null;
+        for (const factor of candidateFactors) {
+          let allOk = true;
+          for (const d of overlappingDates) {
+            const exVal = dayMap.get(d)!.relativeValue as number;
+            const nIdx = res.dates.indexOf(d);
+            const nVal = res.relativeValues[nIdx] as number;
+            const predicted = existingFirst + (nVal - newFirst) * factor;
+            if (Math.abs(predicted - exVal) > 0.5) {
+              allOk = false;
+              break;
+            }
+          }
+          if (allOk) {
+            matchedFactor = factor;
+            break;
+          }
+        }
+
+        if (matchedFactor === null) {
+          hasStitchConflict = true;
+          reasonCodes.add('stitch_conflict');
+        } else {
+          scaleFactor = matchedFactor;
+          offset = existingFirst - newFirst * scaleFactor;
+        }
       }
     } else if (overlappingDates.length === 1) {
       const d = overlappingDates[0];
@@ -631,19 +754,19 @@ export function stitchSubscriberHistory(
 
     for (let i = 0; i < res.dates.length; i += 1) {
       const d = res.dates[i];
-      const isValid = res.validMask[i] && res.relativeValues[i] !== null;
+      const isValid = res.validMask[i] && effectiveRelValues[i] !== null;
       const scaledRel = isValid
-        ? Math.round((res.relativeValues[i] as number) * scaleFactor + offset)
+        ? Math.round((effectiveRelValues[i] as number) * scaleFactor + offset)
         : null;
       const scaledDelta =
-        isValid && res.dailyDeltas[i] !== null
-          ? Math.round((res.dailyDeltas[i] as number) * scaleFactor)
+        isValid && effectiveDeltas[i] !== null
+          ? Math.round((effectiveDeltas[i] as number) * scaleFactor)
           : null;
 
       dayMap.set(d, {
         relativeValue: scaledRel,
         dailyDelta: scaledDelta,
-        trustLevel: hasStitchConflict ? 'untrusted' : res.trustLevel,
+        trustLevel: hasStitchConflict ? 'untrusted' : effectiveTrust,
         isValid,
         sourceWindowEndDate: win.endDate,
       });
@@ -726,7 +849,7 @@ export function stitchSubscriberHistory(
   const latestValid = [...points].reverse().find((p) => p.isValid) ?? null;
   const latestWindow = sortedWindows[sortedWindows.length - 1];
 
-  let overallTrust: TrustLevel = latestWindow.solverResult.trustLevel;
+  let overallTrust: TrustLevel = latestValid?.trustLevel ?? latestWindow.solverResult.trustLevel;
   if (hasStitchConflict || anchorConflict) {
     overallTrust = 'untrusted';
   } else if (!anchorUsed && overallTrust === 'high') {

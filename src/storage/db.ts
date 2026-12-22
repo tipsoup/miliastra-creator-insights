@@ -9,6 +9,7 @@ import type {
   DashboardSnapshot,
   ExtensionSettings,
   HealthLogEntry,
+  PendingBookmarkDetail,
   ReviewBookmarkRecord,
   ReviewSyncMetaRecord,
   StageInfoRecord,
@@ -655,6 +656,69 @@ export async function getStageReviewBookmarks(
           .getAll([accountKey, stageId]) as IDBRequest<ReviewBookmarkRecord[]>
       )
     );
+  } finally {
+    db.close();
+  }
+}
+
+export async function getAccountPendingBookmarks(
+  accountKey: string
+): Promise<PendingBookmarkDetail[]> {
+  if (!accountKey) return [];
+  const db = await openDb();
+  try {
+    const { bookmarks, stages, reviews } = await txPromise(
+      db,
+      ['reviewBookmarks', 'stages', 'stageReviews'],
+      'readonly',
+      async (tx) => {
+        const bm = await reqToPromise(
+          tx
+            .objectStore('reviewBookmarks')
+            .index('byAccount')
+            .getAll(accountKey) as IDBRequest<ReviewBookmarkRecord[]>
+        );
+        const st = await reqToPromise(
+          tx
+            .objectStore('stages')
+            .index('byAccount')
+            .getAll(accountKey) as IDBRequest<StageInfoRecord[]>
+        );
+        const rv = await reqToPromise(
+          tx
+            .objectStore('stageReviews')
+            .index('byAccount')
+            .getAll(accountKey) as IDBRequest<StageReviewRecord[]>
+        );
+        return { bookmarks: bm, stages: st, reviews: rv };
+      }
+    );
+
+    const stageNameMap = new Map<string, string>();
+    for (const s of stages) stageNameMap.set(s.stageId, s.stageName);
+
+    const reviewMap = new Map<string, StageReviewRecord>();
+    for (const r of reviews) reviewMap.set(`${r.stageId}:${r.replyId}`, r);
+
+    return bookmarks
+      .filter((b) => b.status === 'todo')
+      .map((b) => {
+        const rv = reviewMap.get(`${b.stageId}:${b.replyId}`);
+        return {
+          id: b.id,
+          accountKey: b.accountKey,
+          stageId: b.stageId,
+          stageName: stageNameMap.get(b.stageId) || b.stageId,
+          replyId: b.replyId,
+          note: b.note ?? '',
+          updatedAt: b.updatedAt,
+          reviewContent: rv?.content ?? '',
+          reviewUserName: rv?.userName ?? '',
+          isRecommend: rv ? rv.isRecommend : null,
+          createdTimeStr: rv?.createdTimeStr ?? '',
+        };
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   } finally {
     db.close();
   }

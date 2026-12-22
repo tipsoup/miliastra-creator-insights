@@ -1,5 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, Upload } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Download, FileSpreadsheet, Upload } from 'lucide-react';
+import {
+  computeBackupReminderState,
+  getLastBackupExportAt,
+  recordBackupExportNow,
+} from '../../core/backupReminder';
 import type {
   DashboardSnapshot,
   FullBackupExportOptions,
@@ -43,6 +48,16 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
   const [showAllExportModal, setShowAllExportModal] = useState(false);
   const [showCreatorExportModal, setShowCreatorExportModal] = useState(false);
   const [showStageExportModal, setShowStageExportModal] = useState(false);
+  const [lastBackupExportAt, setLastBackupExportAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    void getLastBackupExportAt().then(setLastBackupExportAt);
+  }, []);
+
+  const backupReminder = useMemo(
+    () => computeBackupReminderState(snapshot.dailyUser.length, lastBackupExportAt),
+    [snapshot.dailyUser.length, lastBackupExportAt]
+  );
 
   const handleExportJson = async (options: FullBackupExportOptions) => {
     setShowAllExportModal(false);
@@ -58,6 +73,8 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
     a.download = `miliastra-insights-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    await recordBackupExportNow();
+    setLastBackupExportAt(Date.now());
   };
 
   const handleExportUserCsv = async (accountKey: string, range: 'all' | '30' | '90') => {
@@ -195,6 +212,29 @@ export const ArchivePage: React.FC<ArchivePageProps> = ({
           <p style={{ margin: '0 0 14px', fontSize: '0.9615rem', color: 'var(--text-secondary)' }}>
             {t(locale, 'exportCenterDesc')}
           </p>
+          {backupReminder.shouldRemind && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                marginBottom: 12,
+                borderRadius: 6,
+                border: '1px solid var(--border-subtle)',
+                background: 'var(--bg-subtle)',
+                color: 'var(--text-secondary)',
+                fontSize: '0.8846rem',
+              }}
+            >
+              <AlertCircle size={14} color="var(--warning)" style={{ flexShrink: 0 }} />
+              <span>
+                {backupReminder.reason === 'stale'
+                  ? t(locale, 'backupReminderStale', { days: backupReminder.daysSinceExport ?? 30 })
+                  : t(locale, 'backupReminderNever')}
+              </span>
+            </div>
+          )}
           {exportFailed && <p role="alert" style={{ color: 'var(--danger)' }}>{t(locale, 'exportFailed')}</p>}
           <div
             style={{

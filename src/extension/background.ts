@@ -48,6 +48,7 @@ import {
   clearAccountData,
   clearAllData,
   deleteReviewBookmark,
+  getAccountPendingBookmarks,
   getCreatorLevel,
   getDashboardSnapshot,
   getSettings,
@@ -829,6 +830,11 @@ async function handleMessage(msg: RuntimeMessage): Promise<RuntimeResponse> {
 
     case 'GET_STAGE_BOOKMARKS': {
       const list = await getStageReviewBookmarks(msg.accountKey, msg.stageId);
+      return { ok: true, data: list };
+    }
+
+    case 'GET_ACCOUNT_PENDING_BOOKMARKS': {
+      const list = await getAccountPendingBookmarks(msg.accountKey);
       return { ok: true, data: list };
     }
 

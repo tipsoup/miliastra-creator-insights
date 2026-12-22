@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Pin, PinOff, Search } from 'lucide-react';
-import { matchesStageQuery } from '../../core/pinyinSearch';
+import { ArrowUpRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Pin, PinOff, Search, Star } from 'lucide-react';
+import { isPinyinLoaded, matchesStageQuery, preloadPinyin } from '../../core/pinyinSearch';
 import {
   formatMetricPoint,
   formatSignedDelta,
   formatUnixTimestamp,
   scaleMetricValue,
 } from '../../core/precision';
-import type { DashboardSnapshot, StoredMetricPoint } from '../../core/types';
+import type { DashboardSnapshot, PendingBookmarkDetail, StoredMetricPoint } from '../../core/types';
+import { sendRuntimeMessage } from '../../extension/protocol';
 import { t, type ResolvedLocale } from '../../i18n';
 import { CustomSelect } from '../../ui/components/CustomSelect';
 import { DeltaValue } from '../../ui/components/DeltaValue';
@@ -36,6 +37,62 @@ export const StagesPage: React.FC<StagesPageProps> = ({
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<'hot' | 'good' | 'time'>('hot');
   const [page, setPage] = useState(1);
+  const [pinyinVersion, setPinyinVersion] = useState(0);
+  const [pendingBookmarks, setPendingBookmarks] = useState<PendingBookmarkDetail[]>([]);
+  const [pendingOpen, setPendingOpen] = useState(false);
+
+  const activeAccountKey = snapshot.activeAccount?.accountKey ?? '';
+
+  const ensurePinyin = () => {
+    if (isPinyinLoaded()) return;
+    void preloadPinyin().then((ok) => {
+      if (ok) setPinyinVersion((v) => v + 1);
+    });
+  };
+
+  useEffect(() => {
+    if (locale === 'zh-CN' || locale === 'zh-TW') {
+      ensurePinyin();
+    }
+  }, [locale]);
+
+  useEffect(() => {
+    if (!activeAccountKey) {
+      setPendingBookmarks([]);
+      return;
+    }
+    let cancelled = false;
+    void sendRuntimeMessage<PendingBookmarkDetail[]>({
+      type: 'GET_ACCOUNT_PENDING_BOOKMARKS',
+      accountKey: activeAccountKey,
+    }).then((res) => {
+      if (!cancelled && res.ok && Array.isArray(res.data)) {
+        setPendingBookmarks(res.data);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccountKey]);
+
+  const handleMarkBookmarkDone = async (item: PendingBookmarkDetail) => {
+    const res = await sendRuntimeMessage({
+      type: 'SET_REVIEW_BOOKMARK',
+      bookmark: {
+        id: item.id,
+        accountKey: item.accountKey,
+        stageId: item.stageId,
+        replyId: item.replyId,
+        status: 'done',
+        note: item.note || undefined,
+        createdAt: item.updatedAt,
+        updatedAt: Date.now(),
+      },
+    });
+    if (res.ok) {
+      setPendingBookmarks((prev) => prev.filter((b) => b.id !== item.id));
+    }
+  };
 
   // Index last 2 archived days per stage to derive deltas when get_stage_list returns delta_invalid=true
   const stageFallbackDeltas = useMemo(() => {
@@ -96,7 +153,7 @@ export const StagesPage: React.FC<StagesPageProps> = ({
       }
       return (b.latestOnlineTime ?? 0) - (a.latestOnlineTime ?? 0);
     });
-  }, [snapshot.stages, query, sortBy]);
+  }, [snapshot.stages, query, sortBy, pinyinVersion]);
 
   useEffect(() => {
     setPage(1);
@@ -154,7 +211,11 @@ export const StagesPage: React.FC<StagesPageProps> = ({
             style={{ width: 260 }}
             placeholder={t(locale, 'pinyinSearchPlaceholder')}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onFocus={ensurePinyin}
+            onChange={(e) => {
+              ensurePinyin();
+              setQuery(e.target.value);
+            }}
             onCompositionUpdate={(e) => setQuery(e.currentTarget.value)}
             onCompositionEnd={(e) => setQuery(e.currentTarget.value)}
           />
@@ -172,6 +233,117 @@ export const StagesPage: React.FC<StagesPageProps> = ({
           />
         </div>
       </div>
+
+      {pendingBookmarks.length > 0 && (
+        <section className="mci-panel" style={{ padding: '10px 14px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setPendingOpen((v) => !v)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                border: 'none',
+                background: 'transparent',
+                padding: 0,
+                cursor: 'pointer',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
+                fontSize: '0.9615rem',
+              }}
+            >
+              {pendingOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <Star size={14} color="var(--warning)" fill="var(--warning)" />
+              <span>
+                {t(locale, 'pendingBookmarksTitle', { count: pendingBookmarks.length })}
+              </span>
+            </button>
+          </div>
+
+          {pendingOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+              {pendingBookmarks.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-subtle)',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600, fontSize: '0.9231rem' }}>{item.stageName}</span>
+                      {item.reviewUserName && (
+                        <span className="mci-nickname" style={{ fontSize: '0.8462rem', color: 'var(--text-muted)' }}>
+                          {item.reviewUserName}
+                        </span>
+                      )}
+                      {item.createdTimeStr && (
+                        <span className="tnum" style={{ fontSize: '0.8462rem', color: 'var(--text-muted)' }}>
+                          {item.createdTimeStr}
+                        </span>
+                      )}
+                    </div>
+                    {item.reviewContent && (
+                      <div
+                        style={{
+                          fontSize: '0.8846rem',
+                          color: 'var(--text-secondary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.reviewContent}
+                      </div>
+                    )}
+                    {item.note && (
+                      <div style={{ fontSize: '0.8462rem', color: 'var(--accent)', marginTop: 2 }}>
+                        {item.note}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="mci-btn"
+                      style={{ padding: '4px 9px', fontSize: '0.8462rem' }}
+                      onClick={() => onSelectStage(item.stageId, 'METRIC_STAGE_TYPE_REVIEW_TOTAL')}
+                    >
+                      <ArrowUpRight size={12} />
+                      {t(locale, 'pendingBookmarksOpenStage')}
+                    </button>
+                    <button
+                      type="button"
+                      className="mci-btn"
+                      style={{ padding: '4px 9px', fontSize: '0.8462rem' }}
+                      onClick={() => void handleMarkBookmarkDone(item)}
+                    >
+                      <CheckCircle2 size={12} />
+                      {t(locale, 'pendingBookmarksMarkDone')}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="mci-panel" style={{ padding: 14 }}>
         {filtered.length === 0 ? (

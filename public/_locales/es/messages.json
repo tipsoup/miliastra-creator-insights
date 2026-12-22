@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Analítica de Edén Miliastra"
+  },
+  "extShortName": {
+    "message": "Miliastra"
+  },
+  "extDescription": {
+    "message": "Guarda localmente las estadísticas de creador, consulta tendencias, estima suscriptores y organiza reseñas."
+  }
+}

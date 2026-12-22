@@ -31,6 +31,20 @@ async function main() {
           popup: resolve(root, 'popup.html'),
           app: resolve(root, 'app.html'),
         },
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) {
+              return 'echarts';
+            }
+            if (id.includes('node_modules/pinyin-pro')) {
+              return 'pinyin';
+            }
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+              return 'react-vendor';
+            }
+            return undefined;
+          },
+        },
       },
     },
   });
@@ -107,6 +121,9 @@ async function main() {
   copyFileSync(resolve(root, 'manifest.json'), resolve(distDir, 'manifest.json'));
   copyFileSync(resolve(root, 'public/theme-init.js'), resolve(distDir, 'theme-init.js'));
   cpSync(resolve(root, 'public/icons'), resolve(distDir, 'icons'), { recursive: true });
+  if (existsSync(resolve(root, 'public/_locales'))) {
+    cpSync(resolve(root, 'public/_locales'), resolve(distDir, '_locales'), { recursive: true });
+  }
 
   console.log('MV3 extension build completed in dist/');
 }
